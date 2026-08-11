@@ -1,0 +1,64 @@
+# Environment
+.env
+.env.local
+*.env
+!.env.example
+
+# Python / backend
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+
+# Trained artefacts and vector index - rebuilt from the datasets, never committed
+models/*.joblib
+models/*.pkl
+models/vectorstore/
+backend/data/processed/
+docs/model_evaluation/*.json
+docs/model_evaluation/*.png
+
+# Datasets - downloaded by the user, not redistributed here
+datasets/Training.csv
+datasets/Testing.csv
+datasets/MedQuAD/**
+!datasets/README.md
+!datasets/MedQuAD/.gitkeep
+
+# Flutter / Dart
+mobile/.dart_tool/
+mobile/.packages
+mobile/build/
+mobile/.flutter-plugins
+mobile/.flutter-plugins-dependencies
+mobile/pubspec.lock
+
+# Android
+mobile/android/.gradle/
+mobile/android/local.properties
+mobile/android/key.properties
+*.jks
+*.keystore
+
+# iOS / Xcode
+mobile/ios/Pods/
+mobile/ios/.symlinks/
+mobile/ios/Flutter/Flutter.framework
+mobile/ios/Flutter/Flutter.podspec
+mobile/ios/Flutter/Generated.xcconfig
+mobile/ios/Flutter/flutter_export_environment.sh
+mobile/ios/Podfile.lock
+**/xcuserdata/
+
+# Editors and OS
+.idea/
+*.iml
+.vscode/
+.DS_Store
+Thumbs.db

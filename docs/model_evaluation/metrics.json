@@ -1,0 +1,21 @@
+{
+  "generated_at": "2026-08-11T03:54:14.734056+00:00",
+  "algorithm": "random_forest",
+  "dataset": "C:\\clinical-ai\\datasets\\Training.csv",
+  "n_records_used": 304,
+  "n_features": 128,
+  "n_classes": 41,
+  "test_size": 0.2,
+  "metrics": {
+    "accuracy": 1.0,
+    "precision_macro": 1.0,
+    "recall_macro": 1.0,
+    "f1_macro": 1.0,
+    "precision_weighted": 1.0,
+    "recall_weighted": 1.0,
+    "f1_weighted": 1.0,
+    "cv_folds": 5,
+    "cv_accuracy_mean": 1.0,
+    "cv_accuracy_std": 0.0
+  }
+}
