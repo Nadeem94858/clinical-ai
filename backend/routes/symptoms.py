@@ -78,3 +78,55 @@ async def search_symptoms(
         results.append(entry)
 
     return {"query": q, "count": len(results), "symptoms": results}
+
+
+@router.get("/suggest")
+async def suggest_symptoms(
+    selected: str = Query(
+        min_length=1,
+        max_length=400,
+        description="Comma-separated canonical symptom names already chosen.",
+    ),
+    limit: int = Query(6, ge=1, le=12),
+    language: Optional[str] = Query("en"),
+    romanise: bool = Query(False),
+):
+    """
+    Symptoms that commonly occur alongside those already selected.
+
+    Intended to help a person reach a usable number of symptoms when they are
+    unsure what else to report. The response is a co-occurrence statistic drawn
+    from the training data, not a clinical suggestion, and the interface labels
+    it as such.
+    """
+    engine = _require_engine()
+
+    chosen = [s.strip().lower().replace("_", " ") for s in selected.split(",")]
+    chosen = [s for s in chosen if s]
+    if not chosen:
+        return {"suggestions": [], "language": language}
+
+    # Only known symptoms contribute; unknown text is ignored rather than
+    # causing an error, since this endpoint is advisory.
+    recognised, _ = engine.resolve_symptoms(chosen)
+    names = engine.suggest_symptoms(recognised, limit=limit)
+
+    suggestions = []
+    for name in names:
+        label = _display(name)
+        if language and language != "en":
+            label = from_english(label, language)
+        entry = {"name": name, "label": label}
+        if romanise and language and language != "en":
+            entry["roman"] = to_roman(label, language)
+        suggestions.append(entry)
+
+    return {
+        "suggestions": suggestions,
+        "based_on": recognised,
+        "language": language,
+        "note": (
+            "Symptoms frequently recorded alongside your selection in the "
+            "prediction dataset. This is not a clinical suggestion."
+        ),
+    }
