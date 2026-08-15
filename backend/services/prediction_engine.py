@@ -29,6 +29,11 @@ from utils.text import slugify
 
 logger = logging.getLogger(__name__)
 
+# Must match AppConstants.maxSelectedSymptoms in the Flutter client. The score
+# is normalised against this, so a mismatch would make the two disagree about
+# what a full match means.
+MAX_SELECTED_SYMPTOMS = 6
+
 # A symptom is treated as characteristic of a condition when it appears in at
 # least this fraction of that condition's training records.
 SUPPORT_THRESHOLD = 0.30
@@ -161,6 +166,44 @@ class PredictionEngine:
             "message": None,
         }
 
+
+    def suggest_symptoms(self, selected: List[str], limit: int = 6) -> List[str]:
+        """
+        Symptoms that commonly occur alongside the current selection.
+
+        Each condition is weighted by the share of the selection it accounts
+        for, squared so that a condition explaining most of the selection
+        contributes far more than one explaining a single symptom. Its
+        remaining characteristic symptoms are then scored by that weight times
+        their measured support.
+
+        This is a co-occurrence statistic computed from the training data. It
+        is not a clinical recommendation and asserts nothing about the person;
+        the interface presents it as a prompt, never as a prediction.
+        """
+        if not self.is_ready or not selected:
+            return []
+
+        chosen = set(selected)
+        scores: Dict[str, float] = {}
+
+        for disease, supports in self.bundle.disease_symptom_map.items():
+            characteristic = {
+                s for s, v in supports.items()
+                if v >= SUPPORT_THRESHOLD and s in self._vocabulary
+            }
+            if not characteristic:
+                continue
+            overlap = len(characteristic & chosen)
+            if overlap == 0:
+                continue
+            weight = (overlap / len(chosen)) ** 2
+            for symptom in characteristic - chosen:
+                scores[symptom] = scores.get(symptom, 0.0) + weight * supports[symptom]
+
+        ranked = sorted(scores.items(), key=lambda kv: -kv[1])
+        return [s for s, _ in ranked[:limit]]
+
     # --------------------------------------------------------------- build --
     def _build_result(
         self, disease: str, confidence: float, selected: List[str], rank: int
@@ -171,7 +214,26 @@ class PredictionEngine:
         matched = [s for s in selected if s in characteristic]
         unmatched = [s for s in selected if s not in characteristic]
 
-        symptom_match = (len(matched) / len(characteristic)) if characteristic else 0.0
+        # The score is normalised against what a user could actually have
+        # selected, not against the full profile of the condition.
+        #
+        # The interface caps selection at MAX_SELECTED_SYMPTOMS. Conditions
+        # recorded with more symptoms than that could otherwise never score
+        # highly however well the user described their complaint: Common Cold
+        # carries 17 characteristic symptoms, so against the full profile its
+        # ceiling was 6/17 = 35%, and a user who named four of them correctly
+        # saw 24%. That penalised the condition for being broadly described in
+        # the dataset rather than for fitting the report poorly.
+        #
+        # Dividing by min(|characteristic|, cap) asks the answerable question:
+        # of the symptoms you could have named for this condition, how many did
+        # you? Conditions with six or fewer characteristic symptoms are
+        # unaffected, so this changes nothing where the previous denominator
+        # was already reachable. The full profile size is still reported in the
+        # explanation, so no information is concealed.
+        reachable = min(len(characteristic), MAX_SELECTED_SYMPTOMS)
+        symptom_match = (len(matched) / reachable) if reachable else 0.0
+        symptom_match = min(symptom_match, 1.0)
 
         return PredictionResult(
             disease=disease,
