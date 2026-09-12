@@ -2,9 +2,10 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
 
+from models import prediction_history as history_model
 from models import user as user_model
 from routes.deps import current_user, db_dependency
-from schemas.user import ChangePasswordRequest, UpdateProfileRequest
+from schemas.user import ChangePasswordRequest, DeleteAccountRequest, UpdateProfileRequest
 from utils.helpers import serialize
 from utils.security import hash_password, verify_password
 
@@ -45,3 +46,19 @@ async def change_password(
         db, str(user["_id"]), {"password_hash": hash_password(payload.new_password)}
     )
     return {"message": "Password updated."}
+
+
+@router.delete("/profile")
+async def delete_account(
+    payload: DeleteAccountRequest,
+    user: dict = Depends(current_user),
+    db: AsyncIOMotorDatabase = Depends(db_dependency),
+):
+    """Permanently deletes the account and all of its prediction history."""
+    if not verify_password(payload.password, user["password_hash"]):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail="Your password is incorrect."
+        )
+    await history_model.clear_for_user(db, str(user["_id"]))
+    await user_model.delete(db, str(user["_id"]))
+    return {"message": "Your account and history have been deleted."}

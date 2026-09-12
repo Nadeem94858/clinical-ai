@@ -62,3 +62,8 @@ async def clear_reset_token(db: AsyncIOMotorDatabase, user_id: ObjectId) -> None
     await db[COLLECTION].update_one(
         {"_id": user_id}, {"$unset": {"reset_token_hash": "", "reset_token_expires": ""}}
     )
+
+
+async def delete(db: AsyncIOMotorDatabase, user_id: str) -> bool:
+    result = await db[COLLECTION].delete_one({"_id": ObjectId(user_id)})
+    return result.deleted_count > 0

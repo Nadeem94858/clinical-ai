@@ -25,6 +25,9 @@ matplotlib==3.10.0
 # --- Fuzzy symptom matching ---
 rapidfuzz==3.11.0
 
+# --- Rate limiting (brute-force protection on auth endpoints) ---
+slowapi==0.1.9
+
 # --- RAG ---
 
 # --- Language detection / transliteration ---

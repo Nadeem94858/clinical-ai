@@ -2,7 +2,7 @@
 import logging
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from motor.motor_asyncio import AsyncIOMotorDatabase
 from pymongo.errors import DuplicateKeyError
 
@@ -17,6 +17,7 @@ from schemas.auth import (
     TokenResponse,
 )
 from utils.helpers import serialize
+from utils.rate_limit import limiter
 from utils.security import (
     create_access_token,
     generate_reset_token,
@@ -30,7 +31,10 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 @router.post("/register", response_model=TokenResponse, status_code=status.HTTP_201_CREATED)
-async def register(payload: RegisterRequest, db: AsyncIOMotorDatabase = Depends(db_dependency)):
+@limiter.limit("10/minute")
+async def register(
+    request: Request, payload: RegisterRequest, db: AsyncIOMotorDatabase = Depends(db_dependency)
+):
     document = user_model.new_user_document(
         name=payload.name,
         email=payload.email,
@@ -49,7 +53,10 @@ async def register(payload: RegisterRequest, db: AsyncIOMotorDatabase = Depends(
 
 
 @router.post("/login", response_model=TokenResponse)
-async def login(payload: LoginRequest, db: AsyncIOMotorDatabase = Depends(db_dependency)):
+@limiter.limit("5/minute")
+async def login(
+    request: Request, payload: LoginRequest, db: AsyncIOMotorDatabase = Depends(db_dependency)
+):
     user = await user_model.get_by_email(db, payload.email)
     # Identical response for unknown email and wrong password - no account enumeration.
     if user is None or not verify_password(payload.password, user["password_hash"]):
@@ -77,8 +84,11 @@ async def logout(user: dict = Depends(current_user)):
 
 
 @router.post("/forgot-password")
+@limiter.limit("5/minute")
 async def forgot_password(
-    payload: ForgotPasswordRequest, db: AsyncIOMotorDatabase = Depends(db_dependency)
+    request: Request,
+    payload: ForgotPasswordRequest,
+    db: AsyncIOMotorDatabase = Depends(db_dependency),
 ):
     settings = get_settings()
     user = await user_model.get_by_email(db, payload.email)
@@ -101,8 +111,11 @@ async def forgot_password(
 
 
 @router.post("/reset-password")
+@limiter.limit("5/minute")
 async def reset_password(
-    payload: ResetPasswordRequest, db: AsyncIOMotorDatabase = Depends(db_dependency)
+    request: Request,
+    payload: ResetPasswordRequest,
+    db: AsyncIOMotorDatabase = Depends(db_dependency),
 ):
     digest = hash_reset_token(payload.token)
     user = await db.users.find_one({"reset_token_hash": digest})
